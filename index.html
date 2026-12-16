@@ -2,22 +2,23 @@
 <html lang="id">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Hitung HPP per porsi</title>
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fffaf0,#17130e);--card:light-dark(#fff,#241d15);--ink:light-dark(#211a12,#fbf1dc);--mute:light-dark(#6b5d4b,#c9b998);--line:light-dark(#ead9b8,#43372a);--yel:#f6c026;--red:light-dark(#c8201a,#ff6a5c);--ok:light-dark(#1f6b3a,#7fd69a)}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
-h1,h2{line-height:1.1;margin:0;font-weight:700}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+h1,h2,.num{line-height:1.1;margin:0;font-weight:700}
 button,input{font:inherit;color:inherit}
 :focus-visible{outline:3px solid var(--red);outline-offset:2px}
 .wrap{max-width:600px;margin:0 auto}
-header{background:var(--yel);color:#211a12;padding:18px 16px}
+header{background:var(--yel);color:#211a12;padding:18px 16px;padding-top:calc(18px + env(safe-area-inset-top))}
 h1{font-size:clamp(28px,7.5vw,40px)}
 header p{margin:6px 0 0;font-size:15px}
 main{padding:16px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px 16px;margin-bottom:16px}
 h2{font-size:20px;margin-bottom:4px}
+h3{font-size:16px;margin:18px 0 8px}
 .sub{color:var(--mute);font-size:14px;margin:0 0 12px}
 label{display:block;font-size:13px;color:var(--mute);margin-bottom:4px}
 .in{width:100%;min-height:48px;font-size:16px;padding:10px 12px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg)}
@@ -31,60 +32,103 @@ label{display:block;font-size:13px;color:var(--mute);margin-bottom:4px}
 .del{min-height:48px;border:0;border-radius:12px;background:var(--bg);font-size:24px;color:var(--mute);cursor:pointer}
 .err{color:var(--red);font-size:14px;font-weight:500;margin:4px 0 0}
 .err:empty{display:none}
+.info{display:flex;justify-content:space-between;gap:8px;font-size:14px;color:var(--mute)}
+.info b{color:var(--ink)}
 .add{min-height:52px;width:100%;border:2px dashed var(--line);border-radius:14px;background:transparent;font-weight:600;cursor:pointer}
-.status{border-radius:14px;padding:12px 14px;font-weight:500}
+.total{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-top:12px;padding-top:12px;border-top:1.5px solid var(--line);font-weight:600}
+.status{border-radius:14px;padding:12px 14px;font-weight:500;margin-top:14px}
+.status:empty{display:none}
 .status.bad{background:color-mix(in srgb,var(--red) 12%,transparent);color:var(--red)}
 .status.ok{background:color-mix(in srgb,var(--ok) 14%,transparent);color:var(--ok)}
 .status button{margin-top:8px;min-height:44px;padding:0 14px;border-radius:10px;border:1.5px solid currentColor;background:transparent;font-weight:600;cursor:pointer}
-.check{min-height:52px;width:100%;border:0;border-radius:14px;background:var(--ink);color:var(--bg);font-weight:700;cursor:pointer;margin-bottom:12px}
+.check{min-height:52px;width:100%;border:0;border-radius:14px;background:var(--ink);color:var(--bg);font-weight:700;cursor:pointer;margin-bottom:16px}
+.hpp{background:var(--ink);color:var(--bg);border-radius:14px;padding:14px}
+.hpp .k,.hpp .s{font-size:14px;opacity:.85}
+.hpp .num{font-size:clamp(34px,10vw,46px);margin:4px 0 6px;overflow-wrap:anywhere}
+.boxes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.boxes.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media (max-width:420px){.boxes.three{grid-template-columns:minmax(0,1fr)}}
+.box{background:var(--bg);border-radius:14px;padding:12px}
+.box .k{font-size:13px;color:var(--mute)}
+.box .num{font-size:22px;margin-top:4px;overflow-wrap:anywhere}
+.bar{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--ink);color:var(--bg);padding:10px 16px calc(10px + env(safe-area-inset-bottom));box-shadow:0 -4px 18px rgba(0,0,0,.18)}
+.bar .wrap{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.bar .k{font-size:12px;opacity:.8}
+.bar .num{font-size:18px;margin-top:2px;overflow-wrap:anywhere}
 </style>
 </head>
 <body>
 <header><div class="wrap">
   <h1>Hitung HPP per porsi</h1>
-  <p>Isi bahan, biaya lain, dan margin. Isian yang salah langsung ditandai.</p>
+  <p>Isi bahan, biaya lain, dan margin. Modal, harga jual, dan laba per porsi langsung terlihat.</p>
 </div></header>
 
 <main class="wrap">
 <form id="f" novalidate>
   <section class="card">
     <h2>Bahan per porsi</h2>
-    <p class="sub">Harga beli, isi satu kemasan, dan jumlah yang dipakai untuk satu porsi.</p>
+    <p class="sub">Isi harga beli, isi satu kemasan, dan jumlah yang dipakai untuk satu porsi, dalam satuan yang sama (misalnya isi 1000 gram, pakai 100 gram).</p>
     <div id="bahan"></div>
     <button type="button" class="add" id="addB">+ Tambah bahan</button>
+    <div class="total"><span>Total bahan per porsi</span><span id="tB">–</span></div>
   </section>
 
   <section class="card">
     <h2>Biaya lain per porsi</h2>
-    <p class="sub">Tenaga kerja, listrik, gas, transport, kemasan, sewa. Boleh dikosongkan.</p>
+    <p class="sub">Tenaga kerja, listrik, gas, transport, kemasan, sewa, dihitung per porsi. Boleh dikosongkan.</p>
     <div id="lain"></div>
     <button type="button" class="add" id="addL">+ Tambah biaya</button>
+    <div class="total"><span>Total biaya lain per porsi</span><span id="tL">–</span></div>
   </section>
 
   <section class="card">
     <h2>Margin</h2>
+    <p class="sub">Bagian dari harga jual yang menjadi laba. Margin 30% artinya dari harga Rp10.000, Rp3.000 adalah laba.</p>
     <div style="max-width:240px"><label for="m">Margin (%)</label><input class="in r" id="m" data-rule="margin" inputmode="decimal" placeholder="mis. 30" aria-describedby="e-m"><p class="err" id="e-m" aria-live="polite"></p></div>
   </section>
 
   <button type="submit" class="check">Periksa isian</button>
+
   <section class="card" aria-labelledby="h-hasil">
     <h2 id="h-hasil">Hasil</h2>
-    <p class="sub">Hasil hanya ditampilkan kalau semua isian benar.</p>
+    <p class="sub">Hasil hanya ditampilkan kalau isiannya benar.</p>
+    <div class="hpp" aria-live="polite">
+      <div class="k">HPP (modal) per porsi</div>
+      <div class="num" id="rH">–</div>
+      <div class="s" id="rHs"></div>
+    </div>
+    <div class="boxes" style="margin-top:10px" aria-live="polite">
+      <div class="box"><div class="k">Harga jual</div><div class="num" id="rP">–</div></div>
+      <div class="box"><div class="k">Laba per porsi</div><div class="num" id="rL">–</div></div>
+    </div>
+    <h3>Proyeksi 30 porsi</h3>
+    <div class="boxes three" aria-live="polite">
+      <div class="box"><div class="k">Uang masuk</div><div class="num" id="pP">–</div></div>
+      <div class="box"><div class="k">Modal</div><div class="num" id="pH">–</div></div>
+      <div class="box"><div class="k">Laba</div><div class="num" id="pL">–</div></div>
+    </div>
     <div class="status" id="status" aria-live="polite"></div>
   </section>
 </form>
 </main>
 
+<div class="bar" aria-label="Ringkasan"><div class="wrap">
+  <div><div class="k">HPP / porsi</div><div class="num" id="sH">–</div></div>
+  <div><div class="k">Harga jual</div><div class="num" id="sP">–</div></div>
+  <div><div class="k">Laba / porsi</div><div class="num" id="sL">–</div></div>
+</div></div>
+
 <script>
 {
 const $=id=>document.getElementById(id);
-const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let uid=1;const nid=()=>'r'+(uid++);
 let bahan=[{id:nid()},{id:nid()}],lain=[{id:nid()}];
 const touched=new Set();let showAll=false;
+const PROYEKSI=30;
 
 // Angka: titik = pemisah ribuan, koma = desimal. Mengembalikan null (kosong), NaN (bukan angka), atau angka.
-function num(s){const t=String(s).trim().replace(/\s/g,'').replace(/\u2212/g,'-').replace(/^Rp/i,'').replace(/\./g,'').replace(',','.');if(t==='')return null;const n=Number(t);return isFinite(n)?n:NaN}
+function num(s){const t=String(s).trim().replace(/\s/g,'').replace(/−/g,'-').replace(/^Rp/i,'').replace(/\./g,'').replace(',','.');if(t==='')return null;const n=Number(t);return isFinite(n)?n:NaN}
+const rp=n=>(n<0?'−':'')+'Rp'+Math.round(Math.abs(n)).toLocaleString('id-ID');
 
 // Aturan per jenis kolom → pesan error atau ''
 const RULES={
@@ -99,66 +143,106 @@ const RULES={
 const field=(id,rule,lbl,ph,mode,rp)=>`<div><label for="${id}">${lbl}</label>${rp?'<div class="rp"><span>Rp</span>':''}<input class="in${rule==='nama'?'':' r'}" id="${id}" data-rule="${rule}" inputmode="${mode}" placeholder="${ph}" aria-describedby="e-${id}">${rp?'</div>':''}<p class="err" id="e-${id}" aria-live="polite"></p></div>`;
 
 function render(){
-  const keep={};document.querySelectorAll('[data-rule]').forEach(e=>keep[e.id]=e.value);
+  const keep={};document.querySelectorAll('#bahan input,#lain input').forEach(e=>keep[e.id]=e.value);
   $('bahan').innerHTML=bahan.map((b,i)=>`<div class="item">
     <div class="top">${field('n_'+b.id,'nama','Nama bahan','mis. Beras','text')}<button type="button" class="del" data-del="b" data-id="${b.id}" aria-label="Hapus bahan ${i+1}" style="align-self:end">×</button></div>
     <div class="g2">${field('h_'+b.id,'harga','Harga beli','15.000','numeric',1)}${field('i_'+b.id,'isi','Isi per kemasan','1000','decimal')}</div>
-    ${field('p_'+b.id,'pakai','Jumlah pakai per porsi','100','decimal')}</div>`).join('');
+    ${field('p_'+b.id,'pakai','Jumlah pakai per porsi','100','decimal')}
+    <div class="info"><span>Biaya per porsi</span><b id="c_${b.id}">–</b></div></div>`).join('');
   $('lain').innerHTML=lain.map((c,i)=>`<div class="item">
     <div class="top"><div><label for="ln_${c.id}">Nama biaya</label><input class="in" id="ln_${c.id}" placeholder="mis. Kemasan"></div><button type="button" class="del" data-del="l" data-id="${c.id}" aria-label="Hapus biaya ${i+1}" style="align-self:end">×</button></div>
     ${field('lv_'+c.id,'biaya','Biaya per porsi','1.500','numeric',1)}</div>`).join('');
   for(const k in keep){const e=$(k);if(e)e.value=keep[k]}
-  validate();
+  update();
 }
 
-// Baris biaya lain yang sepenuhnya kosong dilewati (biaya lain boleh tidak diisi)
+// Baris yang seluruhnya kosong dilewati: baris bahan cadangan dan biaya lain yang tidak dipakai.
+const bahanKosong=id=>['n_','h_','i_','p_'].every(p=>!$(p+id).value.trim());
+const lainKosong=id=>!$('lv_'+id).value.trim()&&!$('ln_'+id).value.trim();
 function skipped(el){
-  if(el.dataset.rule!=='biaya')return false;
-  const id=el.id.slice(3);return !el.value.trim()&&!$('ln_'+id).value.trim();
+  const r=el.dataset.rule;
+  if(r==='biaya')return lainKosong(el.id.slice(3));
+  if(r==='nama'||r==='harga'||r==='isi'||r==='pakai')return bahanKosong(el.id.slice(2));
+  return false;
 }
 
+// Memeriksa semua kolom, menampilkan pesan, mengembalikan daftar kolom yang salah.
 function validate(){
   const errs=[];
   document.querySelectorAll('[data-rule]').forEach(el=>{
     const msg=skipped(el)?'':RULES[el.dataset.rule](el.value);
-    const show=msg&&(showAll||touched.has(el.id)||(el.value.trim()!==''));
+    const show=msg&&(showAll||touched.has(el.id)||el.value.trim()!=='');
     el.setAttribute('aria-invalid',show?'true':'false');
     $('e-'+el.id).textContent=show?msg:'';
     if(msg)errs.push(el);
   });
-  const st=$('status');
-  if(errs.length){
-    st.className='status bad';
-    st.innerHTML=`${errs.length} isian perlu diperbaiki. Hasil tidak ditampilkan sampai semua isian benar.<br><button type="button" id="goErr">Ke isian pertama yang salah</button>`;
-  }else{
-    st.className='status ok';
-    st.textContent='Semua isian sudah benar.';
-  }
   return errs;
 }
-window.semuaValid=()=>validate().length===0; // dipakai tugas berikutnya sebelum menampilkan hasil
+window.semuaValid=()=>validate().length===0;
 
-// Rupiah: hanya angka, diformat dengan titik ribuan
+// Menghitung dan menampilkan hasil.
+// HPP tampil kalau semua isian bahan & biaya lain benar (minimal 1 bahan).
+// Harga jual, laba, dan proyeksi tampil kalau margin juga benar.
+function update(){
+  const errs=validate();
+  const salahHpp=errs.filter(e=>e.dataset.rule!=='margin');
+  const salahMargin=errs.some(e=>e.dataset.rule==='margin');
+
+  let tB=0,nB=0;
+  bahan.forEach(b=>{
+    const out=$('c_'+b.id),h=$('h_'+b.id).value,i=$('i_'+b.id).value,p=$('p_'+b.id).value;
+    if(bahanKosong(b.id)||RULES.harga(h)||RULES.isi(i)||RULES.pakai(p)){out.textContent='–';return}
+    const c=num(h)/num(i)*num(p);out.textContent=rp(c);tB+=c;nB++;
+  });
+  let tL=0;
+  lain.forEach(c=>{const v=$('lv_'+c.id).value;if(!lainKosong(c.id)&&!RULES.biaya(v))tL+=num(v)});
+
+  const hppOk=nB>0&&salahHpp.length===0;
+  const hpp=tB+tL;
+  const hargaOk=hppOk&&!salahMargin;
+  const harga=hargaOk?hpp/(1-num($('m').value)/100):null;
+  const laba=hargaOk?harga-hpp:null;
+  const show=(id,ok,v)=>$(id).textContent=ok?rp(v):'–';
+
+  show('tB',hppOk,tB);show('tL',hppOk,tL);show('rH',hppOk,hpp);show('sH',hppOk,hpp);
+  $('rHs').textContent=hppOk?`Bahan ${rp(tB)} + biaya lain ${rp(tL)}`:'';
+  show('rP',hargaOk,harga);show('sP',hargaOk,harga);
+  show('rL',hargaOk,laba);show('sL',hargaOk,laba);
+  show('pP',hargaOk,harga*PROYEKSI);show('pH',hargaOk,hpp*PROYEKSI);show('pL',hargaOk,laba*PROYEKSI);
+
+  const st=$('status');
+  if(nB===0&&!salahHpp.length){
+    st.className='status bad';st.textContent='Isi minimal satu bahan untuk melihat HPP.';
+  }else if(errs.length){
+    const kenapa=salahHpp.length?'HPP, harga jual, dan laba ditampilkan setelah isian bahan dan biaya benar.':'Harga jual, laba, dan proyeksi muncul setelah margin diisi dengan benar.';
+    st.className='status bad';
+    st.innerHTML=`${errs.length} isian perlu diperbaiki. ${kenapa}<br><button type="button" id="goErr">Ke isian pertama yang salah</button>`;
+  }else{
+    st.className='status ok';st.textContent='Semua isian sudah benar.';
+  }
+}
+
+// Rupiah: hanya angka, diformat dengan titik ribuan (angka negatif dibiarkan agar pesan errornya muncul)
 const MONEY=new Set(['harga','biaya']);
 document.addEventListener('input',e=>{
   const el=e.target;
-  if(MONEY.has(el.dataset.rule)&&!/^-/.test(el.value.trim())){
+  if(MONEY.has(el.dataset.rule)&&!/^[-−]/.test(el.value.trim())){
     const d=el.value.replace(/[^\d]/g,'');el.value=d===''?'':Number(d).toLocaleString('id-ID');
   }
-  validate();
+  update();
 });
-document.addEventListener('focusout',e=>{if(e.target.dataset&&e.target.dataset.rule){touched.add(e.target.id);validate()}});
+document.addEventListener('focusout',e=>{if(e.target.dataset&&e.target.dataset.rule){touched.add(e.target.id);update()}});
 document.addEventListener('click',e=>{
   const d=e.target.closest('[data-del]');
   if(d){if(d.dataset.del==='b')bahan=bahan.filter(x=>x.id!==d.dataset.id);else lain=lain.filter(x=>x.id!==d.dataset.id);render();return}
-  if(e.target.id==='addB'){bahan.push({id:nid()});render();document.querySelectorAll('[data-rule="nama"]').forEach((x,i,a)=>i===a.length-1&&x.focus())}
-  if(e.target.id==='addL'){lain.push({id:nid()});render()}
+  if(e.target.id==='addB'){bahan.push({id:nid()});render();const a=document.querySelectorAll('[data-rule="nama"]');a[a.length-1].focus()}
+  if(e.target.id==='addL'){lain.push({id:nid()});render();const a=document.querySelectorAll('#lain input[id^="ln_"]');a[a.length-1].focus()}
   if(e.target.id==='goErr'){const first=validate()[0];if(first){first.focus();first.scrollIntoView({block:'center'})}}
 });
 $('f').addEventListener('submit',e=>{
-  e.preventDefault();showAll=true;
-  const errs=validate();
-  if(errs.length){errs[0].focus();errs[0].scrollIntoView({block:'center'})}
+  e.preventDefault();showAll=true;update();
+  const first=validate()[0];
+  if(first){first.focus();first.scrollIntoView({block:'center'})}
 });
 
 render();
