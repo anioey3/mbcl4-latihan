@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hitung modal per porsi — Menu</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fffaf0,#17130e);--card:light-dark(#ffffff,#241d15);--ink:light-dark(#211a12,#fbf1dc);--mute:light-dark(#6b5d4b,#c9b998);--line:light-dark(#ead9b8,#43372a);--yel:#f6c026;--red:light-dark(#c8201a,#ff6a5c)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+h1,h2,.num{line-height:1.1;margin:0;font-weight:700}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important}}
+.wrap{max-width:600px;margin:0 auto}
+header{background:var(--yel);color:#211a12;padding:18px 16px 16px}
+h1{font-size:clamp(28px,7.5vw,40px)}
+header p{margin:6px 0 0;font-size:15px}
+main{padding:16px}
+.card{background:var(--card);border-radius:18px;padding:18px 16px;margin-bottom:16px;border:1px solid var(--line)}
+h2{font-size:18px;margin:18px 0 4px}
+.sub,.hint,.note{color:var(--mute);font-size:14px;margin:0 0 12px}
+.hint{font-size:13px;margin:8px 0 0}
+label{display:block;font-size:13px;color:var(--mute);margin-bottom:4px}
+.in{width:100%;min-height:48px;font-size:16px;padding:10px 12px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg)}
+.in:focus{border-color:var(--ink)}
+.in.bad{border-color:var(--red);border-width:2px}
+.r{text-align:right}
+.top{display:grid;grid-template-columns:minmax(0,1fr) 56px;gap:8px}
+.del{min-height:48px;border:0;border-radius:12px;background:var(--bg);font-size:24px;color:var(--mute);cursor:pointer}
+.del:hover{color:var(--red)}
+.del.arm{font-size:13px;color:var(--red);font-weight:600}
+.item{border:1.5px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px;display:grid;gap:10px}
+.qty{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:6px}
+.info{display:flex;justify-content:space-between;gap:8px;font-size:14px;color:var(--mute)}
+.info b{color:var(--ink)}
+.err{color:var(--red);font-size:14px;font-weight:500;margin:0}
+.err:empty{display:none}
+.add{min-height:52px;width:100%;border:2px dashed var(--line);border-radius:14px;background:transparent;font-weight:600;cursor:pointer}
+.add:hover{border-color:var(--ink)}
+.total{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-top:14px;padding-top:12px;border-top:1.5px solid var(--line);font-weight:600}
+.total .num{font-size:24px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;margin-bottom:12px;scroll-snap-type:x mandatory}
+.chip{flex:none;min-height:44px;padding:0 14px;border-radius:999px;border:1.5px solid var(--line);background:var(--card);font-weight:600;cursor:pointer;scroll-snap-align:start;white-space:nowrap}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip.new{border-style:dashed}
+details{font-size:14px;color:var(--mute)}
+details ul{margin:8px 0 0;padding-left:18px}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <h1>Menu &amp; resep</h1>
+  <p>Susun resep satu porsi untuk setiap menu dan lihat biaya bahannya.</p>
+</div></header>
+
+<main class="wrap">
+  <p class="note">Daftar bahan di bawah masih contoh tetap. Nanti diganti dengan tab Bahan (tugas #2).</p>
+  <details class="card" style="padding:12px 16px">
+    <summary>Lihat daftar bahan contoh</summary>
+    <ul id="bahanList"></ul>
+  </details>
+
+  <div class="chips" id="chips" aria-label="Pilih menu"></div>
+  <section class="card" id="menuCard" aria-live="polite"></section>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+// Satuan yang bisa dikonversi: [jenis, faktor ke satuan dasar (gram / ml)]
+const U={kg:['m',1000],gram:['m',1],ons:['m',100],liter:['v',1000],ml:['v',1],sdm:['v',15],sdt:['v',5]};
+const typ=s=>U[s]?U[s][0]:s, fac=s=>U[s]?U[s][1]:1;
+const useOpts=s=>typ(s)==='m'?['gram','kg','ons']:typ(s)==='v'?['ml','sdm','sdt','liter']:[s];
+
+const qty=s=>{const t=String(s??'').trim().replace(/\./g,'').replace(',','.');if(t==='')return null;const n=Number(t);return isFinite(n)?n:NaN};
+const digits=s=>String(s??'').replace(/[^\d]/g,'');
+const grp=n=>Math.round(Math.abs(n)).toLocaleString('id-ID');
+const rp=n=>(n<0?'−':'')+'Rp'+grp(n);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let uid=1;const nid=()=>'m'+(uid++);
+
+// Daftar bahan sementara (akan diganti tab Bahan, tugas #2): harga beli, isi satu kemasan, satuan beli
+const BAHAN=[
+  {id:'beras',n:'Beras',h:15000,isi:1,sat:'kg'},
+  {id:'ayam',n:'Ayam (1 ekor = 8 potong)',h:40000,isi:8,sat:'potong'},
+  {id:'minyak',n:'Minyak goreng',h:18000,isi:1,sat:'liter'},
+  {id:'bumbu',n:'Bumbu ungkep',h:12000,isi:1,sat:'bungkus'},
+  {id:'cabai',n:'Cabai',h:60000,isi:1,sat:'kg'},
+  {id:'telur',n:'Telur',h:28000,isi:16,sat:'butir'},
+  {id:'gula',n:'Gula pasir',h:17000,isi:1,sat:'kg'},
+  {id:'teh',n:'Teh celup',h:7000,isi:25,sat:'bungkus'},
+  {id:'box',n:'Box nasi',h:50000,isi:100,sat:'pcs'}
+];
+$('bahanList').innerHTML=BAHAN.map(b=>`<li>${esc(b.n)}: ${rp(b.h)} per ${b.isi===1?'':grp(b.isi)+' '}${b.sat}</li>`).join('');
+
+const blankLine=()=>({bid:'',q:'',u:''});
+let menus=[{id:nid(),n:'Menu 1',ph:'',resep:[blankLine()]}];
+let cur=menus[0].id;
+const curMenu=()=>menus.find(m=>m.id===cur)||menus[0];
+
+// Biaya satu baris resep; mengembalikan {c} atau {msg}
+function lineCost(l){
+  const b=BAHAN.find(x=>x.id===l.bid),q=qty(l.q);
+  if(!l.bid&&q==null)return{};
+  if(!b)return{msg:'Pilih bahannya.'};
+  if(q==null)return{msg:l.u==='porsi'?'Isi untuk berapa porsi satu kemasan.':'Isi jumlah pakainya.',bad:1};
+  if(isNaN(q)||q<=0)return{msg:l.u==='porsi'?'Jumlah porsi per kemasan harus angka lebih dari 0.':'Jumlah pakai harus angka lebih dari 0.',bad:1};
+  const perUnit=b.h/b.isi; // harga 1 satuan beli
+  if(l.u==='porsi')return{c:perUnit/q};
+  return{c:perUnit/fac(b.sat)*q*fac(l.u)};
+}
+
+function render(){
+  const m=curMenu();cur=m.id;
+  $('chips').innerHTML=menus.map(x=>`<button type="button" class="chip" data-menu="${x.id}" aria-pressed="${x.id===cur}">${esc(x.n||'Tanpa nama')}</button>`).join('')+`<button type="button" class="chip new" id="addM">+ Menu</button>`;
+  $('menuCard').innerHTML=`
+    <div class="top"><input class="in" id="mName" value="${esc(m.n)}" placeholder="Nama menu" aria-label="Nama menu" style="font-weight:600;font-size:18px">
+    <button type="button" class="del" id="delM" aria-label="Hapus menu ini">×</button></div>
+    <div style="margin-top:10px;max-width:260px"><label for="ph">Porsi terjual per hari</label><input class="in r" id="ph" inputmode="numeric" value="${esc(m.ph)}" placeholder="mis. 40"><p class="err" id="e-ph"></p></div>
+    <h2>Resep satu porsi</h2>
+    <p class="sub">Pilih bahan dan isi berapa yang dipakai untuk satu porsi.</p>
+    <div>${m.resep.map((l,i)=>{
+      const b=BAHAN.find(x=>x.id===l.bid);
+      const uo=b?[...useOpts(b.sat),'porsi']:[];
+      if(b&&!uo.includes(l.u))l.u=uo[0];
+      return `<div class="item">
+        <div class="top"><select class="in" data-i="${i}" data-k="bid" aria-label="Bahan baris ${i+1}"><option value="">Pilih bahan…</option>${BAHAN.map(o=>`<option value="${o.id}"${o.id===l.bid?' selected':''}>${esc(o.n)}</option>`).join('')}</select>
+        <button type="button" class="del" data-del="${i}" aria-label="Hapus baris ${i+1}">×</button></div>
+        <div class="qty"><input class="in r" id="q_${i}" data-i="${i}" data-k="q" inputmode="decimal" value="${esc(l.q)}" aria-label="Jumlah pakai baris ${i+1}" placeholder="${l.u==='porsi'?'mis. 20':'jumlah'}">
+        <select class="in" data-i="${i}" data-k="u" aria-label="Satuan pakai baris ${i+1}" ${b?'':'disabled'}>${uo.map(u=>`<option value="${u}"${u===l.u?' selected':''}>${u==='porsi'?'porsi per '+esc(b.sat):u}</option>`).join('')}</select></div>
+        <div class="info"><span>${l.u==='porsi'?'1 '+esc(b.sat)+' untuk sekian porsi':'Biaya per porsi'}</span><b id="lc_${i}">–</b></div>
+        <p class="err" id="le_${i}"></p></div>`}).join('')}</div>
+    <button type="button" class="add" id="addL">+ Tambah bahan ke resep</button>
+    <p class="hint">1 sdm ≈ 15 ml, 1 sdt ≈ 5 ml. Untuk bumbu, pilih "porsi per bungkus" (mis. 1 bungkus untuk 20 porsi).</p>
+    <div class="total"><span>Biaya bahan per porsi</span><span class="num" id="tot">–</span></div>
+    <p class="hint" id="totNote"></p>`;
+  update();
+}
+
+function update(){
+  const m=curMenu();let tot=0,ok=0,bad=0;
+  m.resep.forEach((l,i)=>{
+    const r=lineCost(l);
+    $('lc_'+i).textContent=r.c!=null?rp(r.c):'–';
+    $('le_'+i).textContent=r.msg||'';
+    $('q_'+i).classList.toggle('bad',!!r.bad);
+    if(r.msg)bad++;else if(r.c!=null){tot+=r.c;ok++}
+  });
+  const ph=digits(m.ph);
+  const ePh=m.ph!==''&&Number(ph)===0?'Porsi per hari tidak boleh nol.':'';
+  $('e-ph').textContent=ePh;$('ph').classList.toggle('bad',!!ePh);
+  $('tot').textContent=ok&&!bad?rp(tot):'–';
+  $('totNote').textContent=bad?'Lengkapi baris yang ditandai merah.':ok?`Dari ${ok} bahan. Belum termasuk susut dan biaya di luar bahan.`:'Tambahkan bahan ke resep untuk melihat biayanya.';
+}
+
+document.addEventListener('input',e=>{
+  const el=e.target,m=curMenu();
+  if(el.id==='mName'){m.n=el.value;const c=document.querySelector(`.chip[data-menu="${m.id}"]`);if(c)c.textContent=el.value||'Tanpa nama';return}
+  if(el.id==='ph'){const d=digits(el.value);el.value=d===''?'':String(Number(d));m.ph=el.value;update();return}
+  if(el.dataset.k==='q'){m.resep[+el.dataset.i].q=el.value;update()}
+});
+document.addEventListener('change',e=>{
+  const el=e.target;if(el.tagName!=='SELECT')return;
+  const l=curMenu().resep[+el.dataset.i];
+  l[el.dataset.k]=el.value;if(el.dataset.k==='bid')l.u='';
+  render();
+});
+document.addEventListener('click',e=>{
+  const ch=e.target.closest('[data-menu]');if(ch){cur=ch.dataset.menu;render();return}
+  const d=e.target.closest('[data-del]');if(d){curMenu().resep.splice(+d.dataset.del,1);render();return}
+  const id=e.target.id;
+  if(id==='addL'){curMenu().resep.push(blankLine());render()}
+  else if(id==='addM'){const m={id:nid(),n:'Menu '+(menus.length+1),ph:'',resep:[blankLine()]};menus.push(m);cur=m.id;render();$('mName').select()}
+  else if(id==='delM'){
+    const b=e.target;
+    if(!b.classList.contains('arm')){b.classList.add('arm');b.textContent='Yakin?';setTimeout(()=>{if(b.isConnected){b.classList.remove('arm');b.textContent='×'}},3000);return}
+    menus=menus.filter(x=>x.id!==cur);
+    if(!menus.length)menus.push({id:nid(),n:'Menu 1',ph:'',resep:[blankLine()]});
+    cur=menus[0].id;render();
+  }
+});
+
+render();
+}
+</script>
+</body>
+</html>
