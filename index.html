@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hitung HPP per porsi</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fffaf0,#17130e);--card:light-dark(#fff,#241d15);--ink:light-dark(#211a12,#fbf1dc);--mute:light-dark(#6b5d4b,#c9b998);--line:light-dark(#ead9b8,#43372a);--yel:#f6c026;--red:light-dark(#c8201a,#ff6a5c);--ok:light-dark(#1f6b3a,#7fd69a)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+h1,h2{line-height:1.1;margin:0;font-weight:700}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.wrap{max-width:600px;margin:0 auto}
+header{background:var(--yel);color:#211a12;padding:18px 16px}
+h1{font-size:clamp(28px,7.5vw,40px)}
+header p{margin:6px 0 0;font-size:15px}
+main{padding:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px 16px;margin-bottom:16px}
+h2{font-size:20px;margin-bottom:4px}
+.sub{color:var(--mute);font-size:14px;margin:0 0 12px}
+label{display:block;font-size:13px;color:var(--mute);margin-bottom:4px}
+.in{width:100%;min-height:48px;font-size:16px;padding:10px 12px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg)}
+.in:focus{border-color:var(--ink)}
+.in[aria-invalid=true]{border-color:var(--red);border-width:2px;background:color-mix(in srgb,var(--red) 6%,var(--bg))}
+.rp{position:relative}.rp>span{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--mute);pointer-events:none}.rp .in{padding-left:38px}
+.r{text-align:right}
+.g2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.item{border:1.5px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px;display:grid;gap:10px}
+.top{display:grid;grid-template-columns:minmax(0,1fr) 48px;gap:8px}
+.del{min-height:48px;border:0;border-radius:12px;background:var(--bg);font-size:24px;color:var(--mute);cursor:pointer}
+.err{color:var(--red);font-size:14px;font-weight:500;margin:4px 0 0}
+.err:empty{display:none}
+.add{min-height:52px;width:100%;border:2px dashed var(--line);border-radius:14px;background:transparent;font-weight:600;cursor:pointer}
+.status{border-radius:14px;padding:12px 14px;font-weight:500}
+.status.bad{background:color-mix(in srgb,var(--red) 12%,transparent);color:var(--red)}
+.status.ok{background:color-mix(in srgb,var(--ok) 14%,transparent);color:var(--ok)}
+.status button{margin-top:8px;min-height:44px;padding:0 14px;border-radius:10px;border:1.5px solid currentColor;background:transparent;font-weight:600;cursor:pointer}
+.check{min-height:52px;width:100%;border:0;border-radius:14px;background:var(--ink);color:var(--bg);font-weight:700;cursor:pointer;margin-bottom:12px}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <h1>Hitung HPP per porsi</h1>
+  <p>Isi bahan, biaya lain, dan margin. Isian yang salah langsung ditandai.</p>
+</div></header>
+
+<main class="wrap">
+<form id="f" novalidate>
+  <section class="card">
+    <h2>Bahan per porsi</h2>
+    <p class="sub">Harga beli, isi satu kemasan, dan jumlah yang dipakai untuk satu porsi.</p>
+    <div id="bahan"></div>
+    <button type="button" class="add" id="addB">+ Tambah bahan</button>
+  </section>
+
+  <section class="card">
+    <h2>Biaya lain per porsi</h2>
+    <p class="sub">Tenaga kerja, listrik, gas, transport, kemasan, sewa. Boleh dikosongkan.</p>
+    <div id="lain"></div>
+    <button type="button" class="add" id="addL">+ Tambah biaya</button>
+  </section>
+
+  <section class="card">
+    <h2>Margin</h2>
+    <div style="max-width:240px"><label for="m">Margin (%)</label><input class="in r" id="m" data-rule="margin" inputmode="decimal" placeholder="mis. 30" aria-describedby="e-m"><p class="err" id="e-m" aria-live="polite"></p></div>
+  </section>
+
+  <button type="submit" class="check">Periksa isian</button>
+  <section class="card" aria-labelledby="h-hasil">
+    <h2 id="h-hasil">Hasil</h2>
+    <p class="sub">Hasil hanya ditampilkan kalau semua isian benar.</p>
+    <div class="status" id="status" aria-live="polite"></div>
+  </section>
+</form>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let uid=1;const nid=()=>'r'+(uid++);
+let bahan=[{id:nid()},{id:nid()}],lain=[{id:nid()}];
+const touched=new Set();let showAll=false;
+
+// Angka: titik = pemisah ribuan, koma = desimal. Mengembalikan null (kosong), NaN (bukan angka), atau angka.
+function num(s){const t=String(s).trim().replace(/\s/g,'').replace(/\u2212/g,'-').replace(/^Rp/i,'').replace(/\./g,'').replace(',','.');if(t==='')return null;const n=Number(t);return isFinite(n)?n:NaN}
+
+// Aturan per jenis kolom → pesan error atau ''
+const RULES={
+  nama:v=>v.trim()?'':'Nama bahan masih kosong. Tulis nama bahannya, misalnya "Beras".',
+  harga:v=>{const n=num(v);return n===null?'Harga beli masih kosong. Isi harga satu kemasan, misalnya 15.000.':isNaN(n)?'Harga beli harus berupa angka, misalnya 15.000.':n<0?'Harga beli tidak boleh negatif.':n===0?'Harga beli tidak boleh nol. Isi harga yang kamu bayar untuk satu kemasan.':''},
+  isi:v=>{const n=num(v);return n===null?'Isi kemasan masih kosong. Misalnya 1000 untuk 1 kg dalam gram.':isNaN(n)?'Isi kemasan harus berupa angka.':n<0?'Isi kemasan tidak boleh negatif.':n===0?'Isi kemasan tidak boleh nol, karena harga dibagi dengan angka ini.':''},
+  pakai:v=>{const n=num(v);return n===null?'Jumlah pakai masih kosong. Isi berapa yang dipakai untuk satu porsi.':isNaN(n)?'Jumlah pakai harus berupa angka.':n<0?'Jumlah pakai tidak boleh negatif.':n===0?'Jumlah pakai tidak boleh nol. Hapus bahan ini kalau tidak dipakai.':''},
+  biaya:v=>{const n=num(v);return n===null?'Jumlah biaya masih kosong. Isi rupiahnya per porsi, atau hapus baris ini.':isNaN(n)?'Biaya harus berupa angka, misalnya 1.500.':n<0?'Biaya tidak boleh negatif.':n===0?'Biaya tidak boleh nol. Hapus baris ini kalau tidak ada biayanya.':''},
+  margin:v=>{const n=num(v);return n===null?'Margin masih kosong. Isi dalam persen, misalnya 30.':isNaN(n)?'Margin harus berupa angka, misalnya 30.':n<0?'Margin tidak boleh negatif. Isi 0 kalau tidak mengambil untung.':n>=100?'Margin harus di bawah 100%, karena margin dihitung dari harga jual.':''}
+};
+
+const field=(id,rule,lbl,ph,mode,rp)=>`<div><label for="${id}">${lbl}</label>${rp?'<div class="rp"><span>Rp</span>':''}<input class="in${rule==='nama'?'':' r'}" id="${id}" data-rule="${rule}" inputmode="${mode}" placeholder="${ph}" aria-describedby="e-${id}">${rp?'</div>':''}<p class="err" id="e-${id}" aria-live="polite"></p></div>`;
+
+function render(){
+  const keep={};document.querySelectorAll('[data-rule]').forEach(e=>keep[e.id]=e.value);
+  $('bahan').innerHTML=bahan.map((b,i)=>`<div class="item">
+    <div class="top">${field('n_'+b.id,'nama','Nama bahan','mis. Beras','text')}<button type="button" class="del" data-del="b" data-id="${b.id}" aria-label="Hapus bahan ${i+1}" style="align-self:end">×</button></div>
+    <div class="g2">${field('h_'+b.id,'harga','Harga beli','15.000','numeric',1)}${field('i_'+b.id,'isi','Isi per kemasan','1000','decimal')}</div>
+    ${field('p_'+b.id,'pakai','Jumlah pakai per porsi','100','decimal')}</div>`).join('');
+  $('lain').innerHTML=lain.map((c,i)=>`<div class="item">
+    <div class="top"><div><label for="ln_${c.id}">Nama biaya</label><input class="in" id="ln_${c.id}" placeholder="mis. Kemasan"></div><button type="button" class="del" data-del="l" data-id="${c.id}" aria-label="Hapus biaya ${i+1}" style="align-self:end">×</button></div>
+    ${field('lv_'+c.id,'biaya','Biaya per porsi','1.500','numeric',1)}</div>`).join('');
+  for(const k in keep){const e=$(k);if(e)e.value=keep[k]}
+  validate();
+}
+
+// Baris biaya lain yang sepenuhnya kosong dilewati (biaya lain boleh tidak diisi)
+function skipped(el){
+  if(el.dataset.rule!=='biaya')return false;
+  const id=el.id.slice(3);return !el.value.trim()&&!$('ln_'+id).value.trim();
+}
+
+function validate(){
+  const errs=[];
+  document.querySelectorAll('[data-rule]').forEach(el=>{
+    const msg=skipped(el)?'':RULES[el.dataset.rule](el.value);
+    const show=msg&&(showAll||touched.has(el.id)||(el.value.trim()!==''));
+    el.setAttribute('aria-invalid',show?'true':'false');
+    $('e-'+el.id).textContent=show?msg:'';
+    if(msg)errs.push(el);
+  });
+  const st=$('status');
+  if(errs.length){
+    st.className='status bad';
+    st.innerHTML=`${errs.length} isian perlu diperbaiki. Hasil tidak ditampilkan sampai semua isian benar.<br><button type="button" id="goErr">Ke isian pertama yang salah</button>`;
+  }else{
+    st.className='status ok';
+    st.textContent='Semua isian sudah benar.';
+  }
+  return errs;
+}
+window.semuaValid=()=>validate().length===0; // dipakai tugas berikutnya sebelum menampilkan hasil
+
+// Rupiah: hanya angka, diformat dengan titik ribuan
+const MONEY=new Set(['harga','biaya']);
+document.addEventListener('input',e=>{
+  const el=e.target;
+  if(MONEY.has(el.dataset.rule)&&!/^-/.test(el.value.trim())){
+    const d=el.value.replace(/[^\d]/g,'');el.value=d===''?'':Number(d).toLocaleString('id-ID');
+  }
+  validate();
+});
+document.addEventListener('focusout',e=>{if(e.target.dataset&&e.target.dataset.rule){touched.add(e.target.id);validate()}});
+document.addEventListener('click',e=>{
+  const d=e.target.closest('[data-del]');
+  if(d){if(d.dataset.del==='b')bahan=bahan.filter(x=>x.id!==d.dataset.id);else lain=lain.filter(x=>x.id!==d.dataset.id);render();return}
+  if(e.target.id==='addB'){bahan.push({id:nid()});render();document.querySelectorAll('[data-rule="nama"]').forEach((x,i,a)=>i===a.length-1&&x.focus())}
+  if(e.target.id==='addL'){lain.push({id:nid()});render()}
+  if(e.target.id==='goErr'){const first=validate()[0];if(first){first.focus();first.scrollIntoView({block:'center'})}}
+});
+$('f').addEventListener('submit',e=>{
+  e.preventDefault();showAll=true;
+  const errs=validate();
+  if(errs.length){errs[0].focus();errs[0].scrollIntoView({block:'center'})}
+});
+
+render();
+}
+</script>
+</body>
+</html>
